@@ -281,37 +281,51 @@ Based on architectural constraints, we need:
 - Better performance and flexibility than Electron
 - Leverages strengths of each technology
 
-## Open Questions
+## Decision Log
 
-1. **Flutter vs Hybrid?**
-   - Flutter = simpler, single framework
-   - Hybrid (RN+Tauri+Rust) = more complex but better performance
+### 2026-02-20 - Technology Stack Decided
 
-2. **Web platform priority?**
-   - If web is low priority → RN + Tauri makes sense
-   - If web is critical → Flutter or Electron might be better
+**Framework Decision**: React Native + Tauri + Rust (Hybrid)
 
-3. **Rust learning curve acceptable?**
-   - AI can help write Rust
-   - But slower iteration than pure TS
+**Rationale**:
+- React Native for mobile (mature, widely used, TypeScript)
+- Tauri for desktop (lightweight, Rust-powered, secure)
+- Best balance of performance, code reuse, and edge-first principles
+- Leverages TypeScript for rapid UI/business logic development
+- Leverages Rust for high-performance CV and device linking
 
-4. **On-device AI model source?**
-   - Pre-trained models (faster MVP)
-   - Custom models (better accuracy, more work)
+**Language Strategy**: TypeScript + Rust Hybrid
+- **TypeScript**: UI components, business logic, state management, skill tree
+- **Rust**: On-device CV/ML, complex calculations, device linking backend
+- Maximizes development speed (TS) while optimizing performance-critical paths (Rust)
 
-5. **MVP platform first?**
-   - Desktop (best for edge computing)
-   - Mobile (best for UX, camera)
-   - Decision affects framework choice
+**On-Device AI**: ONNX Runtime with Rust bindings
+- Cross-platform (Desktop + Mobile)
+- Framework-agnostic (can use PyTorch/TensorFlow models)
+- Good performance with Rust
+- Supports ML-based recycling validation (bag classification, content detection)
 
-## Decisions Needed
+**MVP Platform**: Mobile + Desktop (both required)
+- Mobile: Primary UI, camera for recycling photos, daily tasks
+- Desktop: Processing hub for CV/ML tasks, device linking server
+- Proves device linking from day 1
 
-- [ ] Framework: Flutter vs React Native+Tauri vs Electron+RN
-- [ ] Language: TypeScript vs Rust vs Dart vs Hybrid
-- [ ] On-device AI: TensorFlow Lite vs ONNX vs Core ML/ML Kit vs Custom
-- [ ] MVP platform: Desktop vs Mobile vs Web
-- [ ] Code sharing strategy between platforms
+**Code Sharing Strategy**: Duplicate UI components per app
+- Each app (mobile, desktop) maintains own components
+- Shared business logic via TypeScript packages in core
+- Simpler dependency management, faster iteration
+
+**Alternatives Considered**:
+- Flutter: Simpler single framework but Dart language less familiar, conditional builds more complex
+- Electron: Too heavy for edge-first principle, poor performance
+- Pure TypeScript: Not performant enough for on-device CV/ML
+
+**Implementation Impact**:
+- Need Rust environment setup for desktop app development
+- Need React Native environment for mobile app development
+- Shared TypeScript packages in core for business logic
+- ONNX models need conversion/optimization for edge deployment
 
 ---
 
-*This document will be updated as technology decisions are made.*
+*Technology stack is now locked. Implementation can proceed.*

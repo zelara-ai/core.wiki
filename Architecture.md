@@ -236,32 +236,168 @@ This document tracks architectural decisions and planning progress for Zelara.
 
 ---
 
-## Next Steps
+## Decision Log
 
-**Before any implementation, we need to decide**:
-1. Technology stack (framework + language + on-device AI)
-2. Device linking protocol (how devices discover/communicate/offload tasks)
-3. MVP scope (first platform, first features, first unlockable module)
-4. Build system approach (how conditional compilation works)
-5. Skill tree schema (how progression is defined and tracked)
-6. Image validation approach (CV models, edge processing strategy)
+### 2026-02-20 - MVP Scope Defined
 
-Once these are decided, we can:
-1. Create initial repository structure
-2. Set up build/development environment
-3. Implement MVP core + recycling starter + one module
-4. Implement device linking for task offloading
-5. Test conditional build system
-6. Iterate based on learnings
+**Decision**: MVP includes Mobile + Desktop, device linking, ML-based recycling validation, finance module with budget analysis
+
+**MVP Features**:
+- Mobile app (React Native) + Desktop app (Tauri)
+- Device linking (manual QR pairing, local network)
+- Recycling validation (ML-based, ONNX Runtime)
+- Point system (10 points per task, 50 to unlock finance)
+- Finance module (expense logging, categorization, donation suggestions)
+- Conditional builds (manual rebuild, git submodule pulling)
+
+**Scope Exclusions**:
+- No web platform (v2)
+- No productivity/homeowner modules (v2)
+- No automatic device discovery (manual pairing only)
+- No cloud sync (fully local)
+- No marketplace/skins (v2)
+
+**Rationale**:
+- Proves all core concepts (device linking, skill tree, conditional builds, on-device ML)
+- Mobile + Desktop together demonstrates distributed computing
+- ML validation more impressive than rule-based
+- Finance with budget analysis provides real value
+- Coarse module granularity reduces complexity
+
+**See**: [MVP-Scope.md](MVP-Scope) for full details
 
 ---
 
-## Decision Log
+### 2026-02-20 - Technology Stack Decided
 
-*Decisions will be recorded here as they are made.*
+**Decision**: React Native + Tauri + TypeScript + Rust + ONNX Runtime
 
-### [Date] - Decision Title
-**Decision**: What was decided
-**Rationale**: Why this was chosen
-**Alternatives considered**: What else was evaluated
-**Implementation impact**: What this means for the codebase
+**Components**:
+- **Mobile**: React Native (TypeScript)
+- **Desktop**: Tauri (TypeScript UI + Rust backend)
+- **Shared logic**: TypeScript packages in core
+- **CV/ML**: ONNX Runtime with Rust bindings
+- **UI components**: Duplicated per app (not shared repo)
+
+**Rationale**:
+- Best balance of performance, code reuse, and edge-first principles
+- TypeScript for rapid UI development
+- Rust for high-performance CV and device linking
+- ONNX Runtime cross-platform and framework-agnostic
+
+**See**: [Technology-Stack.md](Technology-Stack) for full analysis
+
+---
+
+### 2026-02-20 - Module Granularity Decided
+
+**Decision**: Coarse granularity - one repo per feature domain
+
+**Structure**:
+- `module-finance` (contains all finance features: budget, tax, expenses)
+- `module-green` (contains all green features: recycling, carbon, solar)
+- `module-productivity` (contains all productivity features: focus, calendar, email)
+
+**Rationale**:
+- Simpler repository management
+- Fewer submodules to orchestrate
+- Still allows nested submodules later if needed
+- MVP proves concept without complex dependency graph
+
+---
+
+### 2026-02-20 - Device Linking Approach Decided
+
+**Decision**: Manual QR pairing over local network, TLS encryption
+
+**Protocol**:
+- Desktop generates QR code (contains IP, port, pairing token)
+- Mobile scans QR code
+- Direct device-to-device connection (no cloud relay)
+- TLS for all communication
+- Connection persists across sessions
+
+**Task Offloading**:
+- Mobile sends image to Desktop for CV processing
+- Desktop runs ONNX model, returns result
+- Fallback: Prompt user to link Desktop if unavailable
+
+**Rationale**:
+- Simplest implementation for MVP
+- No cloud infrastructure needed
+- Proves device linking concept
+- Automatic discovery deferred to v2
+
+**See**: [Device-Linking.md](Device-Linking) for full protocol design
+
+---
+
+### 2026-02-20 - Image Validation Approach Decided
+
+**Decision**: ML-based validation using ONNX Runtime on Desktop
+
+**Approach**:
+- Pre-trained ONNX model (bag classification, content detection)
+- Mobile captures image, sends to Desktop
+- Desktop runs inference (Rust + ONNX Runtime)
+- Returns validation result to Mobile
+
+**Model**:
+- Lightweight CNN (MobileNet or EfficientNet base)
+- Fine-tuned for paper vs plastic classification
+- Bundled with Desktop app (no download)
+
+**Fallback**:
+- If no Desktop linked: Prompt user to pair
+- Future: Lightweight model on Mobile for degraded validation
+
+**Rationale**:
+- ML validation more impressive and accurate than rule-based
+- Desktop has compute resources for full model
+- Proves device linking immediately
+- ONNX allows model flexibility (can swap later)
+
+---
+
+### 2026-02-20 - Data Storage Decided
+
+**Decision**: SQLite for structured data, JSON for simple state
+
+**Storage Strategy**:
+- **User progress**: `~/.zelara/progress.json` (points, unlocked modules)
+- **Finance transactions**: SQLite database
+- **Recycling history**: SQLite database
+- **App settings**: JSON file
+
+**Cross-Device Sync**:
+- Progress file synced via device linking
+- SQLite databases synced selectively (unlock state only)
+- No cloud sync (fully local)
+
+**Rationale**:
+- SQLite cross-platform and performant
+- JSON simple for configuration/state
+- Both work with TypeScript and Rust
+- Easy migration path for future cloud sync (optional)
+
+---
+
+## Next Steps
+
+**Implementation can now proceed**:
+1. ✅ Technology stack decided
+2. ✅ MVP scope defined
+3. ✅ Device linking approach decided
+4. ✅ Image validation approach decided
+5. ✅ Module granularity decided
+6. ✅ Data storage decided
+
+**Ready for**:
+1. Initialize repository structures (app-mobile, app-desktop, modules)
+2. Set up core/src/ with shared TypeScript packages
+3. Configure git submodules
+4. Begin implementation (device linking → CV → modules)
+
+---
+
+*All major architectural decisions made. Implementation phase begins.*

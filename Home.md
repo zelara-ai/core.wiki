@@ -4,26 +4,32 @@ Welcome to the technical documentation for Zelara core.
 
 ## Quick Navigation
 
-- **[Architecture](Architecture)** - System design, architectural constraints, open questions
-- **[Technology Stack](Technology-Stack)** - Framework decisions, language choices (TBD)
+- **[Architecture](Architecture)** - System design, architectural constraints, **✅ DECISIONS MADE**
+- **[Technology Stack](Technology-Stack)** - Framework decisions, language choices **✅ DECIDED**
+- **[MVP Scope](MVP-Scope)** - Features, timeline, success criteria **✅ DEFINED**
 - **[Device Linking](Device-Linking)** - Cross-device distributed computing, task offloading
+- **[Repository Structure](Repository-Structure)** - How repos/submodules/wikis relate
 - **[Build System](Build-System)** - Conditional compilation, submodule orchestration (TBD)
 - **[Skill Tree Design](Skill-Tree-Design)** - Progression mechanics, unlock logic (TBD)
-- **[Repository Structure](Repository-Structure)** - How repos/submodules/wikis relate
 - **[Development Workflow](Development-Workflow)** - How to work with AI coordination (TBD)
 
 ## Project Status
 
-**Phase**: Foundation & Architecture Planning
+**Phase**: Implementation Ready ✅
 
-Currently defining:
-- Technology stack (framework + language + on-device AI)
-- Device linking protocol
-- MVP scope and first platform
-- Build system mechanics
-- Skill tree schema
+**All major decisions made**:
+- ✅ Technology stack: React Native + Tauri + TypeScript + Rust + ONNX Runtime
+- ✅ MVP scope: Mobile + Desktop, device linking, recycling validation, finance module
+- ✅ Device linking: Manual QR pairing, local network, TLS encryption
+- ✅ Image validation: ML-based (ONNX), Desktop processes, Mobile captures
+- ✅ Module granularity: Coarse (one repo per domain)
+- ✅ Data storage: SQLite + JSON, fully local
 
-No implementation yet. All proposals require approval before proceeding.
+**Ready to begin**:
+1. Initialize repository structures
+2. Set up core shared logic
+3. Configure git submodules
+4. Start implementation
 
 ## Core Concept
 
