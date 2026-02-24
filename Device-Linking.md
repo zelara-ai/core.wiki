@@ -87,13 +87,14 @@ When a task requires more compute than current device can handle, offload to mos
 - What if no capable device linked?
   - **Option A**: Prompt user to link capable device
   - **Option B**: Degrade functionality (simpler algorithm, lower accuracy)
-  - **Option C**: Queue task for later (process when Desktop available)
+  - **Option C**: Queue task for later (process when Desktop available) ← **Preferred for MVP**
   - **Option D**: Optional cloud processing (defeats edge-first principle)
 
 - What if linked device is offline?
-  - Queue task locally
-  - Wait for device to come online
-  - Timeout and fallback to local processing (degraded)
+  - **Queue task locally** (save to AsyncStorage with photo data)
+  - **Wait for device to come online** (background connection checks)
+  - **Auto-sync when Desktop available** (process queued tasks automatically)
+  - Timeout and fallback to local processing (degraded) - *deferred to v2*
 
 ## Technology Options
 
@@ -140,14 +141,181 @@ For MVP, we need to decide:
 4. User visibility into task offloading? (Silent or show "Processing on Desktop..."?)
 5. Offline-first: How long to queue tasks before failing?
 
+## Mobile Offline Architecture (Future Enhancement)
+
+**Status**: Planned - Not yet implemented
+
+### Current Limitation
+MVP implementation requires Desktop to be available when Mobile tasks are submitted. If Desktop is offline, tasks fail immediately.
+
+### Goal: Fully Offline Mobile Operation
+Enable this workflow:
+1. 📱 Mobile offline (no Desktop connection) → User takes photos, completes tasks
+2. 💾 Tasks queued locally on Mobile (stored in AsyncStorage)
+3. 💻 Desktop opens + Zelara runs → Mobile auto-detects and connects
+4. 🔄 Queued tasks sync to Desktop → Desktop processes (AI/CV) → Results back to Mobile
+5. ✅ Points awarded, modules unlocked retroactively
+
+### Key Clarification: Metro is Development-Only
+**Common confusion**: When testing Mobile with Metro bundler + Android Studio, the app requires WiFi connection to laptop.
+
+**Reality**:
+- **Development mode** (Metro): JS code served real-time from laptop → requires WiFi
+- **Production mode** (Release APK): JS bundle embedded in APK → **fully offline**
+
+**How it works**:
+1. Build release APK: `npm run bundle:android && ./gradlew assembleRelease`
+2. APK contains `index.android.bundle` in assets directory
+3. App loads bundle from **local filesystem** at launch
+4. **No Metro, no WiFi, no laptop required** ✅
+
+Mobile app runs **completely standalone**. Device linking is only for offloading heavy compute tasks (AI/CV), not for basic app operation.
+
+### Architecture Components
+
+#### 1. Task Queue Service (`TaskQueueService.ts`)
+```typescript
+// Pseudo-implementation
+class TaskQueueService {
+  async enqueueTask(task: Task): Promise<void>
+  async getQueuedTasks(): Promise<Task[]>
+  async markTaskProcessed(taskId: string): Promise<void>
+  async clearQueue(): Promise<void>
+}
+
+interface Task {
+  id: string
+  type: 'image_validation' | 'calculation' | 'analysis'
+  payload: any // Image data, input parameters, etc.
+  timestamp: string
+  status: 'pending' | 'processing' | 'completed' | 'failed'
+  retries: number
+}
+```
+
+**Storage**: AsyncStorage (React Native) for persistence across app restarts
+
+**Behavior**:
+- When `DeviceLinkingService.sendImageValidation()` fails (Desktop offline)
+- Catch error → Save task to queue
+- Show user: "Saved for processing when Desktop available"
+
+#### 2. Sync Service (`SyncService.ts`)
+```typescript
+class SyncService {
+  async checkDesktopAvailability(): Promise<boolean>
+  async syncQueuedTasks(): Promise<SyncResult>
+  startBackgroundSync(): void // Periodic connection checks
+  stopBackgroundSync(): void
+}
+```
+
+**Behavior**:
+- On app launch: Check if Desktop is reachable (last paired IP/port)
+- Background checks: Every 30 seconds when app active
+- On Desktop detected: Automatically process queued tasks
+- Notify user when sync completes: "Processed 5 tasks, earned 50 points!"
+
+#### 3. Connection State Persistence
+**Store in AsyncStorage**:
+```json
+{
+  "lastPairedDesktop": {
+    "ip": "192.168.1.100",
+    "port": 8765,
+    "token": "encrypted_pairing_token",
+    "lastConnected": "2026-02-24T10:30:00Z"
+  }
+}
+```
+
+**Use for**:
+- Auto-reconnect on app launch
+- Background connection health checks
+- Skip pairing flow if Desktop already linked
+
+#### 4. UI Indicators
+**HomeScreen additions**:
+- Desktop connection status: 🟢 Connected | 🟡 Connecting... | ⚪ Offline
+- Queue indicator: "3 tasks pending" (when Desktop offline)
+- Sync notification: Toast when queued tasks complete
+
+### Implementation Phases
+
+**Phase 1: Verify Release Build Works Offline**
+- Build release APK with embedded bundle
+- Install on physical device (no laptop connection)
+- Test basic app functionality
+- Confirms: Mobile doesn't need WiFi for core operation ✅
+
+**Phase 2: Task Queueing**
+- Implement `TaskQueueService`
+- Update `RecyclingTaskScreen` to queue tasks on Desktop unavailable
+- Store photos as base64 or file references in AsyncStorage
+- Update `ProgressService` to handle deferred point awards
+
+**Phase 3: Auto-Sync**
+- Implement `SyncService`
+- Background connection checks (every 30s when app active)
+- Auto-process queued tasks when Desktop detected
+- Notify user on completion
+
+**Phase 4: Connection State Persistence**
+- Store last paired Desktop in AsyncStorage
+- Auto-reconnect on app launch
+- Skip QR pairing if Desktop already linked
+
+**Phase 5: UI Polish**
+- Connection status indicator
+- Queue count badge
+- Sync progress notifications
+- Error handling and retry logic
+
+### Open Questions
+
+1. **Queue size limits**: Max tasks to store? Oldest-first eviction?
+2. **Photo storage**: Base64 in AsyncStorage vs file references? Compression?
+3. **Retry logic**: How many retries before marking task failed?
+4. **Battery awareness**: Pause background sync when battery low?
+5. **Conflict resolution**: If user re-submits same task while queued?
+6. **Offline indicators**: Show which tasks are queued vs completed?
+
+### Dependencies
+
+**Requires from MVP**:
+- ✅ Device linking protocol (QR pairing, WebSocket)
+- ✅ Task offloading (image validation)
+- ✅ AsyncStorage integration
+
+**New dependencies**:
+- Background task scheduling (React Native background jobs)
+- Connection health checks (periodic ping to Desktop)
+- Queue management logic
+
 ## Decisions Needed
 
-- [ ] Device discovery mechanism
-- [ ] Task offloading protocol
-- [ ] State sync strategy
-- [ ] Security model
-- [ ] Fallback handling approach
-- [ ] MVP scope: Include device linking or defer?
+- [x] Device discovery mechanism → **Manual QR pairing** (MVP)
+- [x] Task offloading protocol → **WebSocket with JSON** (MVP)
+- [ ] State sync strategy → **Deferred to offline queue enhancement**
+- [x] Security model → **TLS encryption, pairing tokens** (MVP)
+- [x] Fallback handling approach → **Queue tasks when Desktop offline** (Enhancement)
+- [x] MVP scope: Include device linking or defer? → **Included in MVP**
+
+## Decisions Log
+
+### 2026-02-24 - Offline Queue Architecture Designed
+**Decision**: Implement task queueing as post-MVP enhancement
+
+**Rationale**:
+- MVP proves device linking works (when Desktop available)
+- Offline queueing adds complexity but huge UX improvement
+- Breaking into phases allows iterative implementation
+- Production APK already works offline (no Metro dependency)
+
+**Next steps**:
+1. MVP ships with "Desktop required" limitation
+2. Post-MVP: Add task queue + auto-sync
+3. Document thoroughly for future implementation
 
 ---
 

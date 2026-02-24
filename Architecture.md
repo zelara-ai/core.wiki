@@ -398,6 +398,31 @@ This document tracks architectural decisions and planning progress for Zelara.
 3. Configure git submodules
 4. Begin implementation (device linking → CV → modules)
 
+## Future Milestones (Post-MVP)
+
+### Offline Task Queue & Auto-Sync
+**Status**: Designed, awaiting implementation
+
+**Goal**: Enable Mobile to work fully offline, queue tasks when Desktop unavailable, auto-sync when Desktop comes online.
+
+**Documentation**: See [Device-Linking.md § Mobile Offline Architecture](Device-Linking#mobile-offline-architecture-future-enhancement)
+
+**Key insight**: Current Metro bundler requirement is development-only. Production APK already works offline with embedded JS bundle. Task queueing is UX enhancement, not fundamental requirement.
+
+**Implementation phases**:
+1. Verify release APK works offline (no Metro/WiFi dependency)
+2. Task queue service (AsyncStorage persistence)
+3. Auto-sync service (background Desktop detection)
+4. Connection state persistence (remember paired Desktop)
+5. UI polish (status indicators, sync notifications)
+
+### Other Planned Enhancements
+- Web platform support (deferred from MVP)
+- Productivity & Homeowner modules (deferred from MVP)
+- Automatic device discovery (deferred from MVP - manual QR pairing only)
+- Marketplace for themed skins (deferred from MVP)
+- Cloud sync as optional feature (deferred - fully local for MVP)
+
 ---
 
 *All major architectural decisions made. Implementation phase begins.*
