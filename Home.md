@@ -8,6 +8,7 @@ Welcome to the technical documentation for Zelara core.
 - **[Technology Stack](Technology-Stack)** - Framework decisions, language choices **✅ DECIDED**
 - **[MVP Scope](MVP-Scope)** - Features, timeline, success criteria **✅ DEFINED**
 - **[Device Linking](Device-Linking)** - Cross-device distributed computing, task offloading
+- **[Device Linking — Production Testing](Device-Linking-Production-Testing)** - v0.1.2-test bugs found & fixed ✅
 - **[Repository Structure](Repository-Structure)** - How repos/submodules/wikis relate
 - **[Build System](Build-System)** - Conditional compilation, submodule orchestration (TBD)
 - **[Skill Tree Design](Skill-Tree-Design)** - Progression mechanics, unlock logic (TBD)
