@@ -203,7 +203,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | Limitation | Status |
 |-----------|--------|
 | Mobile data (cellular) linking | Not supported — private IP unreachable over carrier NAT. Requires relay server or NAT traversal (future) |
-| Desktop "Linked Devices" count not updating | Cosmetic — WebSocket handler processes tasks correctly but doesn't update in-memory UI state. Planned for v2 |
 | Token expires on desktop restart | Re-scan QR after restarting desktop. Persistent pairing planned for v2 |
 | macOS/Linux firewall | `netsh` is Windows-only. Other platforms may need `ufw`/`pfctl` equivalents (not yet implemented) |
 
@@ -214,3 +213,83 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - [Device Linking Architecture](Device-Linking) — Protocol design, QR pairing spec
 - [Device Linking Offline Revision](Device-Linking-Offline-Revision) — Enhanced offline capabilities planning
 - [Desktop: Device Pairing Troubleshooting](../../apps/desktop/wikis/DEVICE-PAIRING-TROUBLESHOOTING) — End-user troubleshooting guide
+
+---
+
+# v0.2.0-test — Desktop UI Auto-Update & Camera Inversion Test
+
+**Status**: Fixed ✅
+**Date**: 2026-02-28
+**Scope**: Desktop UI real-time updates + Mobile camera-based image inversion test
+
+---
+
+## Changes Made
+
+### Fix 1 — Desktop "Linked Devices" Not Updating
+
+**Root cause**: `DevicePairing.tsx` only called `get_linked_devices` when the user clicked "Refresh Devices". The Rust backend registered devices correctly, but the React frontend had no way to know about new connections in real time.
+
+**Fix**: Used Tauri v2's event system to push a notification from the backend to the UI immediately when a device registers.
+
+| File | Change |
+|------|--------|
+| `apps/desktop/src-tauri/src/device_linking.rs` | Added `app_handle: tauri::AppHandle` param to `start_pairing_server`; passed handle through the call chain; emits `device-linked` event after device registers |
+| `apps/desktop/src/components/DevicePairing.tsx` | Subscribes to `device-linked` event on mount; appends new device to list without requiring refresh |
+| `apps/desktop/src/components/TestingPanel.tsx` | Also subscribes to `device-linked` to keep device count accurate |
+
+**Result**: Desktop UI shows the newly linked device instantly when mobile scans the QR code — no button press required.
+
+---
+
+### Fix 2 — Camera-Based Image Inversion Test + Result on Both Devices
+
+**Root cause**: `TestingScreen.tsx` used a hardcoded 1×1 px red pixel instead of a real camera photo. The desktop `TestingPanel.tsx` had no mechanism to display test results — it only showed a placeholder log with a "Simulate Test" button.
+
+**Fix**:
+1. Mobile now uses `react-native-vision-camera` to take a real camera photo, reads it as base64 with `react-native-fs`, and sends it to Desktop.
+2. Desktop Rust processes the inversion and emits an `image-inversion-result` Tauri event with both the original and inverted base64 images.
+3. Desktop React (`TestingPanel.tsx`) listens for the event and displays both images side-by-side in real time.
+
+| File | Change |
+|------|--------|
+| `apps/desktop/src-tauri/src/device_linking.rs` | After successful inversion, emits `image-inversion-result` event with `{ original, inverted, device, timestamp }` |
+| `apps/desktop/src/components/TestingPanel.tsx` | Subscribes to `image-inversion-result`; renders original + inverted images when received; shows real device count via `get_linked_devices` on mount |
+| `apps/desktop/src/components/TestingPanel.css` | Added `.test-result-display`, `.image-comparison`, `.image-comparison-item` styles |
+| `apps/mobile/src/screens/TestingScreen.tsx` | Full camera capture flow (Take Photo → Retake → preview → Run Test); sends real JPEG; modal shows original JPEG + inverted PNG |
+
+---
+
+## End-to-End Test Procedure (v0.2.0-test)
+
+### Pre-conditions
+- Desktop app running (dev or production build)
+- Mobile APK installed (release or debug with Metro)
+- Both devices on the same WiFi or desktop hotspot
+
+### Steps
+
+1. **Start Desktop**, click **Generate QR Code**
+   - Expected: QR code appears, multiple IPs shown below it
+
+2. **On Mobile**, go to Device Pairing → scan QR code
+   - Expected (Desktop UI): "Linked Devices (1)" appears **immediately** in the Device Pairing section, without clicking "Refresh Devices"
+   - Expected (Desktop Testing panel): Device count changes from 0 to 1 and a log entry appears
+
+3. **On Mobile**, navigate to **Testing** tab
+   - Expected: "Connected to Desktop" shown in green
+
+4. Tap **Take Photo**, point camera at any object, press capture button
+   - Expected: photo preview appears in the Testing screen
+
+5. Tap **Run Image Inversion Test**
+   - Expected (Mobile): spinner while processing, then modal appears showing original photo on the left and the color-inverted version on the right
+   - Expected (Desktop Testing panel): **immediately** shows "Last Inversion Test" section with the same two images, plus a log entry with the device address and timestamp
+
+### Pass Criteria
+- [ ] Desktop device list updates without refresh after QR scan
+- [ ] Desktop Testing panel device count increments when mobile connects
+- [ ] Mobile camera opens and captures a real photo
+- [ ] Mobile inversion test sends real photo (not hardcoded pixel)
+- [ ] Desktop displays both images within ~1 second of mobile sending
+- [ ] Mobile modal shows original and inverted images correctly
