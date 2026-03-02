@@ -293,3 +293,73 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - [ ] Mobile inversion test sends real photo (not hardcoded pixel)
 - [ ] Desktop displays both images within ~1 second of mobile sending
 - [ ] Mobile modal shows original and inverted images correctly
+
+---
+
+# v0.3.0-test — Proper Handshake on Device Linking
+
+**Status**: Implemented ✅
+**Date**: 2026-03-01
+**Scope**: Mobile → Desktop pairing handshake + Desktop toast notification
+
+---
+
+## Problem
+
+In v0.2.0-test, the Desktop only registered a mobile device when the **first WebSocket message with a token** arrived. The first such message was a `counter_update` from the Testing screen — meaning the Desktop's "Linked Devices" list stayed empty until the user navigated to the Testing tab.
+
+The mobile showed "Device Linked!" immediately after `ws.onopen`, before any message was sent to the Desktop. This was not a true handshake confirmation.
+
+---
+
+## Changes Made
+
+### Mobile (`apps/mobile/`)
+
+| File | Change |
+|------|--------|
+| `src/services/DeviceLinkingService.ts` | Added `sendHandshake()` method — sends `{ taskType: 'handshake', payload: { token } }` and returns a promise that resolves only on Desktop confirmation (5s timeout) |
+| `src/screens/DevicePairingScreen.tsx` | Added `await DeviceLinkingService.sendHandshake()` immediately after `connect()` — "Device Linked!" alert now only appears after Desktop confirms |
+
+### Desktop (`apps/desktop/`)
+
+| File | Change |
+|------|--------|
+| `src-tauri/src/device_linking.rs` | Added `"handshake"` arm to the `match request.task_type.as_str()` block — returns `{ message: "Handshake successful" }` (device registration + `device-linked` event already fired by the token verification block above the match) |
+| `src/App.tsx` | Added `listen('device-linked', ...)` effect; shows toast notification for 3 seconds when a device connects |
+| `src/App.css` | Added `.toast-notification` styles — fixed-position top-right, green, animated fade-in |
+
+---
+
+## End-to-End Test Procedure (v0.3.0-test)
+
+### Pre-conditions
+- Desktop app running (dev or production build)
+- Mobile APK installed (release or debug with Metro)
+- Both devices on same WiFi or desktop hotspot
+
+### Steps
+
+1. **Start Desktop**, click **Generate QR Code**
+   - Expected: QR code appears, multiple IPs shown below it
+
+2. **On Mobile**, go to Device Pairing → scan QR code
+   - Mobile shows spinner ("Connecting to Desktop...")
+   - Mobile sends `handshake` message immediately after `ws.onopen`
+   - Desktop registers device, emits `device-linked` event
+   - Expected (Desktop): green toast notification pops up at top-right: "Device linked: Mobile (x.x.x.x:PORT)"
+   - Expected (Desktop device list): "Linked Devices (1)" appears **immediately**, no refresh needed
+   - Expected (Desktop Testing panel): device count increments + log entry added
+   - Expected (Mobile): "Device Linked!" alert appears **only after Desktop sends handshake response**
+
+3. Navigate to **Testing** tab on mobile
+   - Expected: "Connected to Desktop" in green
+   - Counter starts incrementing and appears on Desktop — same as before
+
+### Pass Criteria
+- [ ] "Device Linked!" alert on mobile appears only after Desktop sends handshake response
+- [ ] Desktop toast notification appears within ~1 second of QR scan
+- [ ] Desktop device list updates without clicking "Refresh Devices"
+- [ ] Desktop Testing panel device count increments on connection (no counter needed)
+- [ ] Counter still works after handshake (no regression)
+- [ ] If handshake times out (Desktop unreachable after connect), mobile shows "Connection Failed" instead of "Device Linked!"
