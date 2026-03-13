@@ -1,6 +1,7 @@
 # Device Linking — Production Testing & Bug Fixes
 
-**Status**: v0.1.2-test — 4 bugs found and fixed ✅
+**Status**: v0.4.0-test — 4 additional bugs found and fixed ✅ (see bottom)
+**Previous**: v0.1.2-test — 4 bugs found and fixed ✅
 **Date**: 2026-02-28
 **Scope**: Desktop (Windows) ↔ Mobile (Android) over same WiFi / desktop hotspot
 
@@ -299,12 +300,12 @@ adb reverse tcp:8081 tcp:8081
    - Expected (Desktop Testing panel): **immediately** shows "Last Inversion Test" section with the same two images, plus a log entry with the device address and timestamp
 
 ### Pass Criteria
-- [ ] Desktop device list updates without refresh after QR scan
-- [ ] Desktop Testing panel device count increments when mobile connects
-- [ ] Mobile camera opens and captures a real photo
-- [ ] Mobile inversion test sends real photo (not hardcoded pixel)
-- [ ] Desktop displays both images within ~1 second of mobile sending
-- [ ] Mobile modal shows original and inverted images correctly
+- [x] Desktop device list updates without refresh after QR scan
+- [x] Desktop Testing panel device count increments when mobile connects
+- [x] Mobile camera opens and captures a real photo
+- [x] Mobile inversion test sends real photo (not hardcoded pixel)
+- [x] Desktop displays both images within ~1 second of mobile sending
+- [x] Mobile modal shows original and inverted images correctly
 
 ---
 
@@ -369,9 +370,112 @@ The mobile showed "Device Linked!" immediately after `ws.onopen`, before any mes
    - Counter starts incrementing and appears on Desktop — same as before
 
 ### Pass Criteria
-- [ ] "Device Linked!" alert on mobile appears only after Desktop sends handshake response
-- [ ] Desktop toast notification appears within ~1 second of QR scan
-- [ ] Desktop device list updates without clicking "Refresh Devices"
-- [ ] Desktop Testing panel device count increments on connection (no counter needed)
-- [ ] Counter still works after handshake (no regression)
-- [ ] If handshake times out (Desktop unreachable after connect), mobile shows "Connection Failed" instead of "Device Linked!"
+- [x] "Device Linked!" alert on mobile appears only after Desktop sends handshake response
+- [x] Desktop toast notification appears within ~1 second of QR scan
+- [x] Desktop device list updates without clicking "Refresh Devices"
+- [x] Desktop Testing panel device count increments on connection (no counter needed)
+- [x] Counter still works after handshake (no regression)
+- [x] If handshake times out (Desktop unreachable after connect), mobile shows "Connection Failed" instead of "Device Linked!"
+
+---
+
+# v0.4.0-test — Connection Lifecycle Fixes
+
+**Status**: Fixed ✅
+**Date**: 2026-03-13
+**Scope**: Stale connection state, auto-reconnect, duplicate device registrations, BLE section clarification
+
+---
+
+## Problems Found
+
+### Bug 1 — Stale "Connected" State After Network Drop (Airplane Mode)
+
+**Root cause (Desktop)**: `handle_websocket_connection()` exited its loop on `Message::Close` or `Err` with no cleanup code. Disconnected devices were never removed from `linked_devices` and no event was emitted — so the Desktop UI showed phantom "connected" devices indefinitely.
+
+**Root cause (Mobile)**: The `ws.onerror` handler was only set before the connection opened (inside `connectToSingle`). After `ws.onopen` fired, the pre-open `onerror` was replaced with a connection-established one, but the `onclose` path was the only handler that cleared `this.connected`. An abrupt network drop (airplane mode) triggers an error on the socket, not a clean close — so `this.connected` stayed `true`.
+
+---
+
+### Bug 2 — No Auto-Reconnect After Network Recovery
+
+**Root cause**: `DeviceLinkingService` stored no credentials after a successful connect, and both `onclose` and `onerror` simply cleared state without scheduling a retry. After turning off airplane mode, the connection stayed dead and the user had to re-scan the QR code.
+
+---
+
+### Bug 3 — Duplicate Devices on Reconnect (3 devices shown instead of 1)
+
+**Root cause**: Device deduplication on Desktop used `d.name == device.name` where the name included the ephemeral TCP source port (e.g., `Mobile (192.168.0.32:43008)`). Every reconnect from the same phone used a different ephemeral port, so the dedup check always passed and a new entry was added. Combined with Bug 1 (old entries never removed), the list grew with each pairing attempt.
+
+---
+
+### Bug 4 — "Bluetooth Discovery Test" Misleadingly Named
+
+**Root cause**: The Testing Module's "Bluetooth Discovery Test" section was named and described as a test, but contains **zero Bluetooth code**. It is purely a CSS/RN animation that visualises what BLE *will* carry in Phase 3. The animation only activates after QR pairing succeeds, which confused the expectation that BLE would enable pairing without QR.
+
+---
+
+## Changes Made
+
+### Desktop (`apps/desktop/`)
+
+| File | Change |
+|------|--------|
+| `src-tauri/src/device_linking.rs` | Track `registered_device_id` in connection handler; on exit (clean or error), call `retain()` to remove device and emit `device-disconnected` event. Use stable `device_id` from handshake payload for dedup (`d.id == device.id`); if same device reconnects, update entry in-place instead of appending |
+| `src/components/TestingPanel.tsx` | Listen to `device-disconnected` event, decrement `connectedDevices`, log entry |
+| `modules/testing/desktop/src/components/TestingPanel.tsx` | Same as above (mirror file) |
+
+### Mobile (`apps/mobile/`)
+
+| File | Change |
+|------|--------|
+| `src/services/DeviceLinkingService.ts` | Stable `deviceId` (UUID) loaded from / persisted to AsyncStorage; sent as `device_id` in handshake payload. `lastKnownCredentials` stored on successful connect. Persistent `onerror` and `onclose` set after open — both call `scheduleReconnect()`. Exponential backoff reconnect: 2 s → 4 s → 8 s … 30 s max. `onConnectionChange()` subscription API for reactive UI. `disconnect()` cancels reconnect timer and clears credentials |
+| `src/screens/DevicePairingScreen.tsx` | No change — `sendHandshake()` already called; reconnect path calls it too |
+
+### Testing Module (`modules/testing/`)
+
+| File | Change |
+|------|--------|
+| `mobile/src/components/TestingScreen.tsx` | Subscribe to `DeviceLinkingService.onConnectionChange()` in `useEffect` so `isConnected` updates automatically without manual refresh. BLE section renamed to "BLE Discovery — Phase 3 Preview" with clear simulation disclaimer |
+| `desktop/src/components/TestingPanel.tsx` | `device-disconnected` listener. BLE section renamed to "BLE Discovery — Phase 3 Preview" with clear simulation disclaimer |
+
+---
+
+## End-to-End Test Procedure (v0.4.0-test)
+
+### Test 1 — Stale Connection Detection
+
+1. Link devices via QR → verify counter increments on Desktop
+2. Turn on **Airplane Mode** on mobile
+3. Expected within ~5 s:
+   - Mobile: "Not connected" indicator updates automatically
+   - Desktop: `device-disconnected` log entry appears, device count drops to 0
+
+### Test 2 — Auto-Reconnect
+
+1. (Continue from Test 1 or re-link)
+2. Turn off **Airplane Mode** on mobile
+3. Expected within ~2–8 s:
+   - Mobile reconnects automatically (no QR scan)
+   - Counter resumes on Desktop
+   - Device count returns to 1
+
+### Test 3 — Deduplication
+
+1. Pair mobile via QR → verify 1 device shown
+2. Force-stop and re-launch mobile app
+3. Re-pair via QR scan
+4. Expected: Desktop shows exactly **1** device (not 2)
+
+### Test 4 — BLE Section
+
+1. Open Testing Module on both devices
+2. Verify section title reads "BLE Discovery — Phase 3 Preview"
+3. Verify description makes clear no Bluetooth is active
+
+### Pass Criteria
+
+- [x] Airplane mode → device count drops to 0 automatically (both sides)
+- [x] Network recovery → auto-reconnect within 30 s, counter resumes
+- [x] Re-link after app restart → exactly 1 device shown
+- [x] BLE section clearly labelled as Phase 3 preview / visual simulation
