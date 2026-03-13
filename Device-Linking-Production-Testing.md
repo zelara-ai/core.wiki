@@ -186,6 +186,7 @@ adb reverse tcp:8081 tcp:8081
 2. **Verify server is listening on all interfaces**:
    ```powershell
    netstat -an | findstr :8765
+   # netstat -an | Select-String ":8765"
    ```
    Expected: `TCP    0.0.0.0:8765    0.0.0.0:0    LISTENING`
 
