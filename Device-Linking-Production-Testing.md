@@ -150,10 +150,21 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 ### Mobile (debug — needs Metro or/and `adb reverse`)
 ```bash
+# 1. Start Metro bundler (keep running in a separate terminal)
+cd apps/mobile
+npm start
+
+# 2. Build and install the APK
 cd apps/mobile/android
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-# Also run: adb reverse tcp:8081 tcp:8081
+
+# 3. Forward Metro port to device
+adb reverse tcp:8081 tcp:8081
+
+# 4. The app might need a proper restart
+# adb shell am force-stop ai.zelara.mobile
+# adb shell am start -n ai.zelara.mobile/.MainActivity
 ```
 
 ---
