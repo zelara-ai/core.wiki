@@ -506,17 +506,18 @@ QR pairing remains the fallback. BLE auto-discovery means:
 
 | File | Change |
 |------|--------|
-| `src-tauri/src/ble_advertising.rs` | **New** — WinRT BLE publisher; `start_advertising(ip, port)`, `stop_advertising()`, `BleStatus` enum; non-Windows stub returns `NotSupported` |
+| `src-tauri/src/ble_advertising.rs` | **New** — WinRT BLE publisher; `start_advertising(ip, port)`, `stop_advertising()`, `BleStatus` enum; non-Windows stub returns `NotSupported`. Service UUID **not** included in advertisement (128-bit UUID struct + manufacturer data + Flags exceeds 31-byte BLE legacy limit on Windows) |
 | `src-tauri/src/lib.rs` | Register `BleAdvertisingState`; auto-start BLE in setup hook; add `start_ble_advertising`, `stop_ble_advertising`, `get_ble_status` Tauri commands |
 | `src-tauri/Cargo.toml` | `windows = { version = "0.58", features = ["Devices_Bluetooth_Advertisement", "Foundation_Collections", "Storage_Streams"] }` (Windows-only target) |
 | `src-tauri/src/device_linking.rs` | `DeviceInfo` gains `discovery_method: String`; added `is_ble_connection` session flag (sticky — prevents token errors on subsequent messages); BLE connections skip token validation; `device-disconnected` event includes `discovery_method` |
 | `src/components/TestingPanel.tsx` | BLE status badge (advertising/idle/notSupported/error); ball animation only for BLE connections; `discovery_method` tracked per device; listens to `ble-status-changed` event; renamed section to "BLE Auto-Discovery" |
+| `src/App.tsx` | `invoke('start_pairing_server')` on mount — WSS/TLS server now auto-starts at launch alongside BLE, so BLE-discovered connections succeed immediately without the user opening the QR screen |
 
 ### Mobile (`apps/mobile/`)
 
 | File | Change |
 |------|--------|
-| `src/services/BLEDiscoveryService.ts` | **New** — scans for Zelara service UUID `a1b2c3d4-e5f6-7a8b-9c0d-e1f2a3b4c5d6`; parses manufacturer data (company ID `0xFFFE` + 6-byte IP:port payload); calls `DeviceLinkingService.connect()` with `discoveryMethod: 'ble'`; restarts scan on disconnect |
+| `src/services/BLEDiscoveryService.ts` | **New** — scans for company ID `0xFFFE` in manufacturer data (no UUID filter — UUID not in advertisement); parses IP:port payload; calls `DeviceLinkingService.connect()` with `discoveryMethod: 'ble'`; restarts scan on disconnect. Updated: exponential backoff (5 s → 60 s) after WSS failure; `waitingForPower` guard prevents duplicate subscriptions when BLE toggles off; scan logs reduced to compact heartbeat every 10 devices |
 | `src/services/DeviceLinkingService.ts` | `ConnectionInfo` gains `discoveryMethod?: 'ble' \| 'qr'`; `connect()` accepts optional `discoveryMethod` param; `sendHandshake()` includes `discovery_method` in payload; reconnect preserves discovery method |
 | `App.tsx` | `BLEDiscoveryService.startScan()` on mount, `destroy()` on unmount |
 | `package.json` | Added `react-native-ble-plx: "^3.4.0"` |
@@ -526,7 +527,7 @@ QR pairing remains the fallback. BLE auto-discovery means:
 
 ## BLE Packet Format
 
-**Service UUID**: `a1b2c3d4-e5f6-7a8b-9c0d-e1f2a3b4c5d6`
+**Service UUID**: not included in advertisement — the 128-bit UUID AD structure (18 bytes) + manufacturer data (10 bytes) + auto-added Flags (3 bytes) = 31 bytes exactly, causing `Start()` to fail with `E_INVALIDARG` on Windows. Mobile scans without UUID filter and identifies Zelara packets by company ID `0xFFFE`.
 
 **Manufacturer data** (company ID `0xFFFE`):
 
@@ -601,9 +602,9 @@ QR connections always require the pairing token.
 
 ### Pass Criteria
 
-- [ ] Mobile auto-connects via BLE within ~10 s of launch (no QR)
-- [ ] Desktop BLE status badge shows "BLE Advertising" while advertising
-- [ ] IP-ball animation shows only for BLE connections, not QR
-- [ ] QR pairing still works as fallback
-- [ ] No crash on machines with no BLE adapter (`NotSupported`)
-- [ ] BLE re-discovery works after reconnect (mobile finds Desktop again after network drop)
+- [x] Mobile auto-connects via BLE within ~10 s of launch (no QR)
+- [x] Desktop BLE status badge shows "BLE Advertising" while advertising
+- [x] IP-ball animation shows only for BLE connections, not QR
+- [x] QR pairing still works as fallback
+- [x] No crash on machines with no BLE adapter (`NotSupported`)
+- [x] BLE re-discovery works after reconnect (mobile finds Desktop again after network drop)
