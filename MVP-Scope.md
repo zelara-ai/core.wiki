@@ -21,18 +21,25 @@
 
 ## Core Features
 
-### 1. Device Linking (Manual Pairing)
+### 1. Device Linking (QR + BLE Auto-Discovery)
 
-**User Flow**:
+**User Flow (BLE)**:
+1. User opens Desktop app — BLE advertising starts automatically
+2. User opens Mobile app — BLE scan starts automatically in background
+3. Mobile discovers Desktop via BLE, auto-connects via WSS — no user action required
+4. Connection persists across sessions; auto-reconnects on network drop
+
+**User Flow (QR fallback)**:
 1. User opens Desktop app → generates QR code
 2. User opens Mobile app → scans QR code
 3. Devices pair over local network (direct connection, no cloud)
-4. Connection persists across sessions
 
 **Technical**:
 - QR code contains: IP address, port, pairing token
-- TLS encryption for all device-to-device communication
-- Manual pairing only (automatic discovery in v2)
+- BLE advertisement contains: IP address + port (company ID `0xFFFE`, 6-byte payload)
+- TLS encryption for all device-to-device WSS communication
+- BLE is discovery-only (proximity trust); QR uses pairing tokens
+- BLE: Windows-first (WinRT); macOS/Linux pluggable later
 
 ---
 
@@ -118,7 +125,7 @@
 ## What's NOT in MVP
 
 - ❌ **Web platform** (Desktop + Mobile only)
-- ❌ **Automatic device discovery** (manual QR pairing only)
+- ✅ **BLE auto-discovery** (Windows Desktop → Android Mobile, implemented v0.5.0)
 - ❌ **Cloud sync** (all data local, no backend)
 - ❌ **Productivity module** (defer to v2)
 - ❌ **Homeowner module** (defer to v2)
