@@ -164,8 +164,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb reverse tcp:8081 tcp:8081
 
 # 4. The app might need a proper restart
-# adb shell am force-stop ai.zelara.mobile
-# adb shell am start -n ai.zelara.mobile/.MainActivity
+adb shell am force-stop ai.zelara.mobile
+adb shell am start -n ai.zelara.mobile/.MainActivity
 ```
 
 ---
