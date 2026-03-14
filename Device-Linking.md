@@ -1,6 +1,6 @@
 # Device Linking & Distributed Computing
 
-**Status**: Planning - Not yet implemented
+**Status**: Core implemented ✅ (QR pairing, WSS/TLS, BLE auto-discovery — v0.5.0)
 
 ## Core Concept
 
@@ -294,10 +294,10 @@ class SyncService {
 
 ## Decisions Needed
 
-- [x] Device discovery mechanism → **Manual QR pairing** (MVP)
+- [x] Device discovery mechanism → **QR pairing (MVP) + BLE auto-discovery (v0.5.0)**
 - [x] Task offloading protocol → **WebSocket with JSON** (MVP)
 - [ ] State sync strategy → **Deferred to offline queue enhancement**
-- [x] Security model → **TLS encryption, pairing tokens** (MVP)
+- [x] Security model → **TLS encryption, pairing tokens (QR); proximity trust (BLE)**
 - [x] Fallback handling approach → **Queue tasks when Desktop offline** (Enhancement)
 - [x] MVP scope: Include device linking or defer? → **Included in MVP**
 
@@ -316,6 +316,22 @@ class SyncService {
 1. MVP ships with "Desktop required" limitation
 2. Post-MVP: Add task queue + auto-sync
 3. Document thoroughly for future implementation
+
+### 2026-03-14 - BLE Auto-Discovery Implemented (v0.5.0)
+**Decision**: Implement BLE-based auto-discovery as Windows-first feature in v1
+
+**Rationale**:
+- Eliminates QR scan friction for the common case (both devices at home)
+- BLE is discovery-only — WSS/TLS data path unchanged
+- WinRT APIs available without extra native modules on Desktop
+- `react-native-ble-plx` handles Android scanning cleanly
+- macOS/Linux pluggable later via `#[cfg(target_os)]` guards
+
+**Implementation**:
+- Desktop: `ble_advertising.rs` — WinRT `BluetoothLEAdvertisementPublisher`; service UUID `a1b2c3d4-e5f6-7a8b-9c0d-e1f2a3b4c5d6`; manufacturer data = `[0xFE, 0xFF, ip0, ip1, ip2, ip3, port_hi, port_lo]`
+- Mobile: `BLEDiscoveryService.ts` — scans for service UUID, parses IP:port, calls `DeviceLinkingService.connect()` with `discoveryMethod: 'ble'`
+- Security: BLE connections skip token validation (proximity = trust); `is_ble_connection` session flag is sticky for whole session
+- QR pairing remains fully functional as fallback
 
 ---
 

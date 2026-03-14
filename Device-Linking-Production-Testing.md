@@ -479,3 +479,131 @@ The mobile showed "Device Linked!" immediately after `ws.onopen`, before any mes
 - [x] Network recovery → auto-reconnect within 30 s, counter resumes
 - [x] Re-link after app restart → exactly 1 device shown
 - [x] BLE section clearly labelled as Phase 3 preview / visual simulation
+
+---
+
+# v0.5.0-test — BLE Auto-Discovery
+
+**Status**: Implemented ✅
+**Date**: 2026-03-14
+**Scope**: Desktop BLE advertising (Windows) + Mobile BLE scanning → automatic WSS connection without QR
+
+---
+
+## Overview
+
+QR pairing remains the fallback. BLE auto-discovery means:
+1. Desktop starts advertising its IP + port over Bluetooth LE (WinRT, Windows-only for now)
+2. Mobile scans for Zelara BLE advertisements in the background
+3. Mobile auto-connects via the existing WSS/TLS path — no user action required
+4. TestingPanel shows a live BLE status badge and animates the IP-ball only for BLE-discovered connections
+
+---
+
+## Changes Made
+
+### Desktop (`apps/desktop/`)
+
+| File | Change |
+|------|--------|
+| `src-tauri/src/ble_advertising.rs` | **New** — WinRT BLE publisher; `start_advertising(ip, port)`, `stop_advertising()`, `BleStatus` enum; non-Windows stub returns `NotSupported` |
+| `src-tauri/src/lib.rs` | Register `BleAdvertisingState`; auto-start BLE in setup hook; add `start_ble_advertising`, `stop_ble_advertising`, `get_ble_status` Tauri commands |
+| `src-tauri/Cargo.toml` | `windows = { version = "0.58", features = ["Devices_Bluetooth_Advertisement", "Foundation_Collections", "Storage_Streams"] }` (Windows-only target) |
+| `src-tauri/src/device_linking.rs` | `DeviceInfo` gains `discovery_method: String`; added `is_ble_connection` session flag (sticky — prevents token errors on subsequent messages); BLE connections skip token validation; `device-disconnected` event includes `discovery_method` |
+| `src/components/TestingPanel.tsx` | BLE status badge (advertising/idle/notSupported/error); ball animation only for BLE connections; `discovery_method` tracked per device; listens to `ble-status-changed` event; renamed section to "BLE Auto-Discovery" |
+
+### Mobile (`apps/mobile/`)
+
+| File | Change |
+|------|--------|
+| `src/services/BLEDiscoveryService.ts` | **New** — scans for Zelara service UUID `a1b2c3d4-e5f6-7a8b-9c0d-e1f2a3b4c5d6`; parses manufacturer data (company ID `0xFFFE` + 6-byte IP:port payload); calls `DeviceLinkingService.connect()` with `discoveryMethod: 'ble'`; restarts scan on disconnect |
+| `src/services/DeviceLinkingService.ts` | `ConnectionInfo` gains `discoveryMethod?: 'ble' \| 'qr'`; `connect()` accepts optional `discoveryMethod` param; `sendHandshake()` includes `discovery_method` in payload; reconnect preserves discovery method |
+| `App.tsx` | `BLEDiscoveryService.startScan()` on mount, `destroy()` on unmount |
+| `package.json` | Added `react-native-ble-plx: "^3.4.0"` |
+| `android/app/src/main/AndroidManifest.xml` | BLE permissions (Android 12+: `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`; Android < 12: `BLUETOOTH`, `BLUETOOTH_ADMIN`, `ACCESS_FINE_LOCATION`); `android.hardware.bluetooth_le` feature (not required) |
+
+---
+
+## BLE Packet Format
+
+**Service UUID**: `a1b2c3d4-e5f6-7a8b-9c0d-e1f2a3b4c5d6`
+
+**Manufacturer data** (company ID `0xFFFE`):
+
+| Bytes | Content |
+|-------|---------|
+| `[0]` `[1]` | Company ID low/high byte (`0xFE 0xFF` = `0xFFFE` little-endian) |
+| `[2]`–`[5]` | IPv4 octets (big-endian) |
+| `[6]` `[7]` | Port number (big-endian u16) |
+
+Total: 8 bytes manufacturer data.
+
+---
+
+## Security Model
+
+BLE connections use **proximity as trust** — no pairing token required. Rationale:
+- BLE range (~10 m) implies physical proximity
+- WSS connection still requires same local network (WiFi)
+- The `is_ble_connection` flag is set once on handshake and remains `true` for the whole session — subsequent messages (counter, image tests) are not re-authenticated
+
+QR connections always require the pairing token.
+
+---
+
+## Test Procedure (v0.5.0-test)
+
+### Pre-conditions
+- Desktop: Windows with Bluetooth adapter enabled
+- Mobile: Android with Bluetooth enabled, on same WiFi as Desktop
+- Both apps freshly installed
+
+### Test 1 — BLE Auto-Connect (no QR)
+
+1. Start Desktop app — do **not** click "Generate QR Code"
+2. Check `get_ble_status` returns `Advertising { ip, port }` (verify in DevTools or logs)
+3. On Mobile, launch app (do not navigate to Device Pairing)
+4. Wait up to 10 s — mobile should auto-connect
+5. Expected:
+   - Desktop: toast "Device linked: Mobile (BLE)"
+   - Desktop Testing panel: device count = 1, BLE status badge shows "BLE Advertising"
+   - Desktop Testing panel: IP-ball animation active
+   - Mobile: counter starts incrementing on Desktop
+
+### Test 2 — BLE Section Shows Correct State
+
+1. Open Testing Module on Desktop (connected via BLE from Test 1)
+2. Verify section heading reads "BLE Auto-Discovery"
+3. Verify BLE status badge shows "BLE Advertising"
+4. Verify IP-ball animation is running
+
+### Test 3 — QR Pairing — Ball Does NOT Animate
+
+1. Disconnect Mobile
+2. Re-link via QR code (Device Pairing screen)
+3. Open Testing Module on Desktop
+4. Verify IP-ball animation is **hidden** (QR = no BLE animation)
+5. Verify BLE status badge still shows "BLE Advertising" (BLE stack unaffected by QR session)
+
+### Test 4 — Reconnect After Disconnect
+
+1. Connected via BLE (Test 1)
+2. Turn on **Airplane Mode** on Mobile
+3. Expected: Desktop device count drops to 0; BLE badge unchanged
+4. Turn off Airplane Mode
+5. Expected: Mobile re-discovers Desktop via BLE (or reconnects via stored credentials) within 30 s
+
+### Test 5 — No BLE Adapter (graceful degradation)
+
+1. Disable Bluetooth adapter on Desktop (or test on VM without BLE)
+2. Launch Desktop app
+3. Expected: `get_ble_status` returns `NotSupported`; no crash; QR pairing still works normally
+
+### Pass Criteria
+
+- [ ] Mobile auto-connects via BLE within ~10 s of launch (no QR)
+- [ ] Desktop BLE status badge shows "BLE Advertising" while advertising
+- [ ] IP-ball animation shows only for BLE connections, not QR
+- [ ] QR pairing still works as fallback
+- [ ] No crash on machines with no BLE adapter (`NotSupported`)
+- [ ] BLE re-discovery works after reconnect (mobile finds Desktop again after network drop)
