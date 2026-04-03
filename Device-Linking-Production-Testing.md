@@ -168,6 +168,38 @@ adb shell am force-stop ai.zelara.mobile
 adb shell am start -n ai.zelara.mobile/.MainActivity
 ```
 
+### Dev testing: set points and unlock modules
+
+**Desktop** — writes directly to `~/.zelara/progress.json` (takes effect on next app launch or progress reload).
+Run in **PowerShell** (not bash — PowerShell's `>` writes UTF-16LE which Rust can't parse):
+```powershell
+[System.IO.File]::WriteAllText("$env:USERPROFILE\.zelara\progress.json", '{"points":9999,"unlockedModules":["green","finance"],"availableUnlocks":[],"lastUpdated":"2026-01-01T00:00:00Z"}')
+```
+
+**Mobile** — creates a fresh DB locally and pushes it in (debug builds only).
+Run in **PowerShell**. Pitfalls avoided: no `>` redirect (UTF-16LE corruption), no `/sdcard/` (app user can't read it back), no `&&` (invalid in PowerShell < 7), no inline SQL quoting (PowerShell mangles backslash-escaped quotes).
+```powershell
+# 1. Stop the app first so SQLite is not locked
+adb shell am force-stop ai.zelara.mobile
+
+# 2. Create a fresh DB locally (here-string avoids all quoting issues)
+Remove-Item "$env:TEMP\RKStorage" -ErrorAction SilentlyContinue
+@'
+CREATE TABLE android_metadata (locale TEXT);
+INSERT INTO android_metadata VALUES ('en-US');
+CREATE TABLE catalystLocalStorage (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+INSERT INTO catalystLocalStorage (key, value) VALUES ('@zelara_progress', '{"points":9999,"unlocked_modules":["green","finance"],"available_unlocks":[],"tasks_completed":[],"last_updated":"2026-01-01T00:00:00.000Z"}');
+'@ | sqlite3 "$env:TEMP\RKStorage"
+
+# 3. Push via /data/local/tmp (adb can write there; files are world-readable so run-as can cp)
+adb push "$env:TEMP\RKStorage" /data/local/tmp/RKStorage
+adb shell "run-as ai.zelara.mobile cp /data/local/tmp/RKStorage databases/RKStorage"
+adb shell rm /data/local/tmp/RKStorage
+
+# 4. Start the app
+adb shell am start -n ai.zelara.mobile/.MainActivity
+```
+
 ---
 
 ## Test Procedure
