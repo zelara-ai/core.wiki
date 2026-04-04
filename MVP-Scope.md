@@ -77,22 +77,33 @@
 
 ### 4. Finance Module (First Unlockable)
 
-**Unlocks at**: 50 points
+**Unlocks at**: 50 points (in Zelara main app)
 
-**Features**:
-- **Expense logging**: Manual entry (amount, category, date, notes)
-- **Categorization**: Pre-defined categories (food, transport, utilities, etc.)
-- **Spending breakdown**: Monthly view by category
-- **Donation suggestion**:
-  - Calculate "excess" (income - essentials - savings goal)
-  - Suggest donation amount (e.g., 5% of excess)
-  - User can accept/decline/adjust
-  - If accepted, show donation link (green initiative partner)
+> **⚠️ Architecture update (2026-04-04)**: Finance is being redesigned as a **standalone app**
+> (Zelara Finance), not a locked module inside Zelara Mobile. The full feature set is documented
+> in [Zelara-Finance.md](Zelara-Finance.md). During v0.6.0, Finance is built inside
+> `apps/mobile/` with all business logic in `src/packages/finance/` (pure TS). Extraction to a
+> standalone `apps/finance-mobile/` app happens in v0.7.0 after the feature set is validated.
+> The 50-point unlock remains in the Zelara main app's HomeScreen as a "Download Zelara Finance"
+> link rather than an in-app gate.
+
+**v0.6.0 features** (see [Zelara-Finance.md](Zelara-Finance.md) for full design):
+- **Expense logging**: Manual entry + receipt OCR via Zelara Core (PaddleOCR v5)
+- **Auto-categorization**: DistilBERT ONNX on Core, rule-based fallback standalone
+- **4-tab layout**: Overview / Transactions / Analytics / Reports
+- **Animated charts**: Procedural donut, line trend, forecast (Revolut-style)
+- **Spend coach**: Rule-based insights ("Coffee up 40% vs last month")
+- **Forecasting**: Linear regression → projected month-end spend
+- **Biometric lock**: Face ID / fingerprint on every foreground
+- **Banking report import**: OFX, CSV, PDF, XLSX (mobile + desktop)
+- **Android SMS auto-import**: READ_SMS → regex bank transaction parsing
+- **Donation suggestion**: surplus × 5% → green cause
+- **Desktop dashboard**: full-screen analytics in Zelara Core, drag-and-drop import
 
 **Technical**:
-- Local SQLite database for transactions
-- Simple budget algorithm (no complex ML)
-- Donation suggestions generated on-device
+- `@zelara/finance` shared TS package: all business logic, adapters, types, SQL schema
+- Local SQLite — data never leaves the device
+- AI inference (OCR, categorization) delegated to Zelara Core via `ai_task` WSS messages
 
 ---
 

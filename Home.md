@@ -7,6 +7,8 @@ Welcome to the technical documentation for Zelara core.
 - **[Architecture](Architecture)** - System design, architectural constraints, **✅ DECISIONS MADE**
 - **[Technology Stack](Technology-Stack)** - Framework decisions, language choices **✅ DECIDED**
 - **[MVP Scope](MVP-Scope)** - Features, timeline, success criteria **✅ DEFINED**
+- **[Zelara Core](Zelara-Core)** - AI Hub design: UI/UX, model management, capability API ✅
+- **[Zelara Finance](Zelara-Finance)** - Standalone Finance app design, scope, UI/UX ✅
 - **[Device Linking](Device-Linking)** - Cross-device distributed computing, task offloading
 - **[Device Linking — Production Testing](Device-Linking-Production-Testing)** - v0.1.2-test bugs found & fixed ✅
 - **[Repository Structure](Repository-Structure)** - How repos/submodules/wikis relate
@@ -16,32 +18,33 @@ Welcome to the technical documentation for Zelara core.
 
 ## Project Status
 
-**Phase**: Implementation Ready ✅
+**Phase**: Active Implementation ✅
 
 **All major decisions made**:
 - ✅ Technology stack: React Native + Tauri + TypeScript + Rust + ONNX Runtime
 - ✅ MVP scope: Mobile + Desktop, device linking, recycling validation, finance module
-- ✅ Device linking: Manual QR pairing, local network, TLS encryption
+- ✅ Device linking: QR pairing + BLE auto-discovery, TLS, WebSocket
 - ✅ Image validation: ML-based (ONNX), Desktop processes, Mobile captures
-- ✅ Module granularity: Coarse (one repo per domain)
+- ✅ BLE auto-discovery: WinRT advertising on Desktop, react-native-ble-plx on Mobile
 - ✅ Data storage: SQLite + JSON, fully local
+- ✅ Desktop redesigned as **Zelara Core** — local AI hub (2026-04-04)
+- ✅ Finance designed as **standalone app** — not a locked module (2026-04-04)
 
-**Ready to begin**:
-1. Initialize repository structures
-2. Set up core shared logic
-3. Configure git submodules
-4. Start implementation
+**In progress**:
+- v0.6.0: Smart Finance Module — full SQLite persistence, PaddleOCR, DistilBERT, Revolut-style analytics
+- Zelara Core UI redesign: Hub / AI Models / Finance / Settings
 
 ## Core Concept
 
-Zelara is a **client-side, cross-platform lifestyle app** that adapts like a skill tree.
+Zelara is a **family of edge-first, privacy-first apps** powered by a local AI hub.
 
-- **Not SaaS** - Installable app, not web service
-- **Edge-first** - Runs locally, works offline
-- **Device linking** - Offloads tasks to most capable device (Desktop > Mobile > Web)
-- **Progressive unlocks** - Start with recycling, unlock finance/productivity/homeowner features
-- **Conditional builds** - Only unlocked features get compiled into app
-- **Green initiatives** - Donations from finance excess, profits from productivity skins, homeowner referrals
+- **Zelara Core** (desktop) — your personal AI hub; manages AI models, connects all Zelara apps
+- **Zelara Finance** (mobile) — smart budgeting with AI receipt scanning and spend analytics
+- **Zelara** (mobile) — lifestyle + skill tree; recycling validation, green causes, progression
+- **Edge-first** — all AI inference runs on your own machine, never a cloud server
+- **No subscriptions** — models download once to your machine, stored locally
+- **Progressive unlocks** — skill tree rewards cross-app engagement; no features gated for new users
+- **Green initiatives** — finance surplus → donation suggestions; recycling gamification
 
 ## For Contributors
 

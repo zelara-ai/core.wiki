@@ -328,4 +328,33 @@ Based on architectural constraints, we need:
 
 ---
 
+## AI Hub Stack (Zelara Core) — Added 2026-04-04
+
+With Zelara Desktop being redesigned as "Zelara Core" (the local AI hub), the tech stack
+is extended with AI model management and inference capabilities.
+
+**Model inference (ONNX)**: ONNX Runtime via Rust bindings — already in use for recycling CV.
+Formalised into `ai/` module structure in v0.6.0 for Finance OCR and categorization.
+
+**Model management**: Models stored in OS app data dir (`%APPDATA%\Zelara\models\` on Windows,
+`~/.zelara/models/` elsewhere). Download-on-demand, cached across sessions. `model_manager.rs`
+handles download streaming, progress events, and in-memory session caching.
+
+**Local LLM (optional)**: `llama-cpp-rs` crate (Rust bindings for llama.cpp) — GGUF format
+models (Mistral 7B recommended). Feature-flagged (`llm` Cargo feature) so it's opt-in and
+doesn't bloat the default build. Deferred to v0.7.0.
+
+**Model formats**:
+- ONNX: classification and NLP models (PaddleOCR, DistilBERT, MobileNet)
+- GGUF: local LLMs (Mistral 7B, Llama variants)
+
+**Dispatch protocol**: Generic `ai_task` / `ai_task_result` WSS message pair.
+Rust `dispatcher.rs` routes by `capability` string to the appropriate handler.
+`cv_processor.rs` (recycling CV) is the existing prototype for this pattern.
+
+**Status**: `cv_processor.rs` is the working prototype. `ai/` module structure and generic
+dispatch formalised in v0.6.0 alongside Finance OCR and categorization.
+
+---
+
 *Technology stack is now locked. Implementation can proceed.*

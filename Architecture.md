@@ -425,4 +425,47 @@ This document tracks architectural decisions and planning progress for Zelara.
 
 ---
 
+### Decision: Zelara Desktop → Zelara Core (AI Hub) — 2026-04-04
+
+**Decision**: Rename and redesign Zelara Desktop as "Zelara Core" — a local AI hub that
+powers all Zelara mobile apps, not just a pairing/testing tool.
+
+**Reasoning**: The device linking + TLS WSS infrastructure already built is exactly the
+right foundation for a local AI service. Mobile apps already offload ONNX inference to
+Desktop (recycling CV). Formalizing this as "Core = AI Hub" with a generic `ai_task`
+dispatch system unlocks Finance OCR, DistilBERT categorization, LLM coaching, and all
+future capabilities without any new protocol work.
+
+**Impact**:
+- Desktop app renamed "Zelara Core" in all UI and branding
+- React frontend: 4-section nav (Hub / AI Models / Finance / Settings) replacing current layout
+- Rust backend: new `ai/` module directory — `dispatcher.rs`, `model_manager.rs`,
+  `ocr_receipt.rs`, `categorization.rs`, `llm.rs`
+- New generic `ai_task` WSS message type; existing `image_validation` retained for backward compat
+
+**See**: [Zelara-Core.md](Zelara-Core.md) for full design
+
+---
+
+### Decision: Finance as Standalone App — 2026-04-04
+
+**Decision**: Finance will be a separate app (`apps/finance-mobile/`) with its own App Store
+listing, not a locked module inside Zelara Mobile.
+
+**Reasoning**: The skill tree gate ("earn 50 points to unlock Finance") creates friction for
+users who only want to track spending. A standalone app is immediately useful, has better
+App Store discoverability in the Finance category, and builds more user trust for a finance
+product. The multi-app architecture validates the Core hub model — Zelara Finance is the first
+app that uses Core purely as an AI service.
+
+**v0.6.0 action**: Finance is built inside `apps/mobile/` with all business logic in
+`src/packages/finance/` (new `@zelara/finance` pure-TS package). Platform-specific wiring
+(SQLite, ONNX, native modules, UI) stays in `apps/mobile/src/`. The extraction to a
+standalone `apps/finance-mobile/` app happens in v0.7.0 after the feature set is validated
+and proven.
+
+**See**: [Zelara-Finance.md](Zelara-Finance.md) for full design
+
+---
+
 *All major architectural decisions made. Implementation phase begins.*
