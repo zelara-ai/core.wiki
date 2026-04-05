@@ -40,13 +40,18 @@ zelara-ai/core                          (anchor repo)
 │       ├── wikis/                      (submodule → zelara-ai/module-green.wiki)
 │       └── README.md                   (green module vision)
 ├── apps/                               (platform apps as submodules)
-│   ├── desktop/                        (submodule → zelara-ai/app-desktop)
+│   ├── desktop/                        (submodule → zelara-ai/app-desktop) — Zelara Core
 │   │   ├── wikis/                      (submodule → zelara-ai/app-desktop.wiki)
 │   │   └── README.md                   (desktop app overview)
-│   ├── mobile/                         (submodule → zelara-ai/app-mobile)
+│   ├── mobile/                         (submodule → zelara-ai/app-mobile) — Zelara (ai.zelara.mobile)
 │   │   ├── wikis/                      (submodule → zelara-ai/app-mobile.wiki)
 │   │   └── README.md                   (mobile app overview)
-│   └── web/                            (submodule → zelara-ai/app-web)
+│   ├── finance-mobile/                 (submodule → zelara-ai/app-finance-mobile) — Zelara Finance (ai.zelara.finance)
+│   │   ├── wikis/                      (submodule → zelara-ai/app-finance-mobile.wiki)
+│   │   └── README.md                   (finance app overview)
+│   ├── testing-mobile/                 (submodule → zelara-ai/app-testing-mobile) — Zelara Testing (ai.zelara.testing)
+│   │   └── README.md                   (testing app overview)
+│   └── web/                            (submodule → zelara-ai/app-web) — deferred to v2
 │       ├── wikis/                      (submodule → zelara-ai/app-web.wiki)
 │       └── README.md                   (web app overview)
 ├── org/                                (submodule → zelara-ai/.github)
@@ -163,35 +168,31 @@ Example:
 - User B unlocked green only → their app includes `modules/green` only
 - Different users have different app binaries
 
+## Mobile App Architecture Principle
+
+All mobile applications are independent React Native projects with their own package names,
+native modules, and App Store presence from v0.6.0 onward. There is no "embed in main app,
+extract later" pattern.
+
+- **Shared business logic**: lives in `src/packages/` as pure TypeScript packages
+  (no `react-native` imports). Each package is independently testable in Node.js.
+- **Shared RN infrastructure** (DeviceLinkingService, BLEDiscoveryService,
+  ZelaraPinnedWebSocket, native TLS Kotlin modules): intentionally duplicated per app.
+  Duplication keeps each app independently buildable and deployable without cross-app
+  native dependencies.
+- **No shared UI component library**: each app maintains its own components.
+
 ## Open Questions
 
-1. **Module granularity**: How fine-grained should submodules be?
-   - One repo per major feature (finance, productivity, green)?
-   - Or separate repos for sub-features (budget, tax, email-ai, focus-timer)?
+1. **Module granularity**: One repo per major feature (finance, productivity, green)?
+   - Decision deferred — current answer is one repo per domain, nested submodules later if needed.
 
-2. **Shared UI components**: Do apps share a UI component library?
-   - Separate `zelara-ai/ui-components` repo?
-   - Or each app maintains its own components?
+2. **Starter features**: Where does recycling (starter) live?
+   - Currently in `apps/mobile/src/` — eventual home is `modules/green/` submodule.
 
-3. **Starter features**: Where does recycling (starter) live?
-   - In `core` (always included)?
-   - In `module-green` (unlocked by default)?
-
-4. **App code sharing**: How much code is shared between Desktop/Mobile/Web?
-   - Shared business logic repo?
-   - Or duplicated per app?
-
-5. **Create all repos upfront or as needed?**
-   - Create module repos now (even if empty)?
-   - Or create only when starting implementation?
-
-## Decisions Needed
-
-- [ ] Module granularity (one repo per feature domain vs per sub-feature)
-- [ ] Shared UI component strategy
-- [ ] Where starter features live (core vs module-green)
-- [ ] App code sharing approach
-- [ ] Repo creation timeline (upfront vs on-demand)
+3. **Create all repos upfront or as needed?**
+   - `apps/finance-mobile/` and `apps/testing-mobile/` created in v0.6.0.
+   - Module repos created as implementation begins for each module.
 
 ---
 

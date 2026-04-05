@@ -458,13 +458,33 @@ App Store discoverability in the Finance category, and builds more user trust fo
 product. The multi-app architecture validates the Core hub model — Zelara Finance is the first
 app that uses Core purely as an AI service.
 
-**v0.6.0 action**: Finance is built inside `apps/mobile/` with all business logic in
-`src/packages/finance/` (new `@zelara/finance` pure-TS package). Platform-specific wiring
-(SQLite, ONNX, native modules, UI) stays in `apps/mobile/src/`. The extraction to a
-standalone `apps/finance-mobile/` app happens in v0.7.0 after the feature set is validated
-and proven.
-
 **See**: [Zelara-Finance.md](Zelara-Finance.md) for full design
+
+---
+
+### Decision: All Mobile Apps Standalone from v0.6.0 — 2026-04-05
+
+**Decision**: Every mobile application is a standalone React Native project with its own
+package name, App Store presence, and `apps/` directory from day one. No "embed now, extract
+later" pattern.
+
+**What changed**: The 2026-04-04 Finance decision originally planned building Finance inside
+`apps/mobile/` during v0.6.0 and extracting it in v0.7.0. Additionally, the Testing module
+was expected to remain inside the main app indefinitely.
+
+**New structure**:
+- `apps/mobile/` — Zelara (`ai.zelara.mobile`) — Green, recycling, skill tree
+- `apps/finance-mobile/` — Zelara Finance (`ai.zelara.finance`) — standalone from v0.6.0
+- `apps/testing-mobile/` — Zelara Testing (`ai.zelara.testing`) — standalone from v0.6.0
+
+**Rationale**: Eliminates the fragile relative import in `modules/testing/mobile/` that
+reached 5 directories back into `apps/mobile/src/`. Removes the v0.7.0 extraction tax
+entirely. Makes architecture fully consistent — every entry in `apps/` is an independent,
+deployable app. Shared business logic lives in `src/packages/` as pure TypeScript packages.
+Shared RN infrastructure (DeviceLinkingService, BLE, ZelaraPinnedWebSocket, native TLS Kotlin
+modules) is intentionally duplicated per app to keep each independently buildable.
+
+**See**: [Zelara-Finance.md](Zelara-Finance.md), [Repository-Structure.md](Repository-Structure.md)
 
 ---
 

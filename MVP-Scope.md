@@ -77,15 +77,12 @@
 
 ### 4. Finance Module (First Unlockable)
 
-**Unlocks at**: 50 points (in Zelara main app)
+**Unlocks at**: 50 points in Zelara main app → shows "Download Zelara Finance" link
 
-> **⚠️ Architecture update (2026-04-04)**: Finance is being redesigned as a **standalone app**
-> (Zelara Finance), not a locked module inside Zelara Mobile. The full feature set is documented
-> in [Zelara-Finance.md](Zelara-Finance.md). During v0.6.0, Finance is built inside
-> `apps/mobile/` with all business logic in `src/packages/finance/` (pure TS). Extraction to a
-> standalone `apps/finance-mobile/` app happens in v0.7.0 after the feature set is validated.
-> The 50-point unlock remains in the Zelara main app's HomeScreen as a "Download Zelara Finance"
-> link rather than an in-app gate.
+> **Architecture update (2026-04-05)**: Finance is a **standalone app** (`apps/finance-mobile/`,
+> `ai.zelara.finance`) built as an independent React Native project from v0.6.0. There is no
+> embed-then-extract step. All business logic lives in `src/packages/finance/` (`@zelara/finance`,
+> pure TS). Full design: [Zelara-Finance.md](Zelara-Finance.md).
 
 **v0.6.0 features** (see [Zelara-Finance.md](Zelara-Finance.md) for full design):
 - **Expense logging**: Manual entry + receipt OCR via Zelara Core (PaddleOCR v5)

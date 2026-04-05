@@ -358,7 +358,7 @@ CREATE TABLE finance_settings (
     └── OnnxAdapter.ts        interface: runInference(input: Float32Array): Float32Array
                               (only used when Core is unavailable and local model is needed)
 
-apps/finance-mobile/src/services/    (v0.7.0 standalone app; during v0.6.0: apps/mobile/src/services/)
+apps/finance-mobile/src/services/
 ├── FinanceService.ts         composition root: creates RN SqliteAdapter, opens DB, runs DDL,
 │                             constructs FinanceRepository. On addExpense(): categorize →
 │                             insert → ProgressService.awardPoints(5) → requestSync()
@@ -414,43 +414,26 @@ OCRService.scanReceipt()
 
 ---
 
-## v0.6.0 Build Scope (structured for v0.7.0 extraction)
+## v0.6.0 Build Scope
 
-During v0.6.0, all Finance code is built inside `apps/mobile/` (the current Zelara app)
-using the following clean structure that makes v0.7.0 extraction a 1–2 day operation:
+Zelara Finance is built as `apps/finance-mobile/` — a standalone React Native project —
+from v0.6.0. There is no embed-then-extract step.
 
-| What | Where during v0.6.0 |
+| What | Where |
 |---|---|
-| All business logic: types, schema, engines, repository, adapters | `src/packages/finance/` (new `@zelara/finance` package) |
-| Platform-specific services: FinanceService, OCRService, etc. | `apps/mobile/src/services/` |
-| UI: FinanceScreen.tsx, chart components | `apps/mobile/src/screens/` + `components/finance/` |
-| Infrastructure: ProgressService, DeviceLinkingService, BLE, WebSocket | `apps/mobile/src/services/` (unchanged) |
+| All business logic: types, schema, engines, repository, adapters | `src/packages/finance/` (`@zelara/finance` package) |
+| Platform-specific services: FinanceService, OCRService, etc. | `apps/finance-mobile/src/services/` |
+| UI: screens, chart components | `apps/finance-mobile/src/screens/` + `components/` |
+| Infrastructure: ProgressService, DeviceLinkingService, BLE, WebSocket | `apps/finance-mobile/src/services/` |
 | Desktop Finance dashboard | `apps/desktop/src/components/Finance.tsx` (new) |
 | Desktop import parsing | `apps/desktop/src-tauri/src/finance_import.rs` (new) |
 
 **CI guard**: `grep -r "react-native" src/packages/finance/` must return empty.
 The `@zelara/finance` package must be importable by a plain Node.js test runner with no RN
-environment. This enforces the clean boundary and makes the v0.7.0 extraction trivial.
+environment.
 
-**v0.7.0 extraction** (after v0.6.0 ships + feature set validated):
-1. Scaffold `apps/finance-mobile/` as new RN 0.76.6 app (`ai.zelara.finance` package name)
-2. Copy native `.kt` module files from `apps/mobile/android/`, re-namespace to `ai.zelara.finance`
-3. Move Finance-only services + UI files to new app
-4. Copy shared infrastructure (ProgressService, DeviceLinkingService, BLE, WebSocket) to new app
-5. In `apps/mobile/`: replace `FinanceScreen.tsx` with lightweight "open Zelara Finance" bridge screen
-
----
-
-## What Stays in Zelara (Main App) After v0.7.0 Extraction
-
-| Feature | After extraction |
-|---|---|
-| RecyclingTask screen + validation | Stays in Zelara main app |
-| DevicePairing screen | Stays in Zelara main AND copied to Zelara Finance |
-| HomeScreen Finance module card | Becomes "Open Zelara Finance" deep link or store link |
-| TestingPanel | Stays in Zelara main app (dev tooling) |
-| ProgressService, BLE, DeviceLinking | Stays in Zelara main AND copied to Zelara Finance |
-| `@zelara/finance` package | Stays in `src/packages/finance/` — used by Zelara Finance app |
+**Zelara main app** (`apps/mobile/`): the Finance module card in HomeScreen becomes a
+"Download Zelara Finance" link at the 50-point threshold — not an in-app screen.
 
 ---
 
