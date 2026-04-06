@@ -488,4 +488,34 @@ modules) is intentionally duplicated per app to keep each independently buildabl
 
 ---
 
-*All major architectural decisions made. Implementation phase begins.*
+---
+
+### Implementation: v0.6.0 Phase 1 Complete — 2026-04-06
+
+**What was built**:
+
+- **Desktop renamed Zelara Core**: `tauri.conf.json` productName/identifier/title updated;
+  `Cargo.toml` renamed `zelara-core` / `zelara_core_lib`; version bumped to `0.6.0`
+- **Tab navigation**: `App.tsx` replaced single-page layout with Hub / AI Models / Finance /
+  Settings state-based tab nav. TestingPanel moved to Settings → Debug Tools.
+- **Rust `ai/` module**: `dispatcher.rs`, `model_manager.rs`, `ocr_receipt.rs`,
+  `categorization.rs` — all stubs returning `NotYetImplemented`; `AiTaskRequest`,
+  `AiTaskResponse`, `AiTaskError` types in `mod.rs`; `list_ai_models` +
+  `get_model_status` Tauri commands registered
+- **Generic `ai_task` WSS message**: `TaskRequest` gains `capability: Option<String>`;
+  new `"ai_task"` match arm routes to `ai::dispatcher::dispatch()`; backward compat
+  with `image_validation` preserved
+- **`@zelara/finance` package** (`src/packages/finance/`): `types.ts`, `schema.ts`,
+  `FinanceRepository` (abstract), `CategorizationEngine`, `BudgetEngine`,
+  `ForecastEngine`, `ReportParser` (interface stub) — zero react-native dependencies
+- **CI**: guard step + `@zelara/finance` build in all 4 jobs; Windows exe path corrected
+  to `zelara-core.exe`
+
+**What is stubbed (implemented in later phases)**:
+- `ocr_receipt.rs` / `categorization.rs` handlers — Phase 5
+- `model_manager` download + ONNX loading — Phase 5
+- `@zelara/finance` SQLite implementation (concrete `FinanceRepository`) — Phase 3
+- `ReportParser` implementations — Phase 4
+- Finance / AI Models tab UI — Phase 4/5
+
+*All major architectural decisions made. Implementation phase in progress (Phase 1 of 7 complete).*
