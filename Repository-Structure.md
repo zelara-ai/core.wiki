@@ -51,7 +51,7 @@ zelara-ai/core                          (anchor repo)
 │   ├── finance-mobile/                 (submodule → zelara-ai/app-finance-mobile) — Zelara Finance (ai.zelara.finance)
 │   │   ├── wikis/                      (submodule → zelara-ai/app-finance-mobile.wiki)
 │   │   └── README.md                   (finance app overview)
-│   ├── testing-mobile/                 (submodule → zelara-ai/app-testing-mobile) — Zelara Testing (ai.zelara.testing)
+│   ├── testing-mobile/                 (submodule → zelara-ai/testing-mobile) — Zelara Testing (ai.zelara.testing) ✅ v0.6.0
 │   │   └── README.md                   (testing app overview)
 │   └── web/                            (submodule → zelara-ai/app-web) — deferred to v2
 │       ├── wikis/                      (submodule → zelara-ai/app-web.wiki)

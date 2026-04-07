@@ -519,3 +519,33 @@ modules) is intentionally duplicated per app to keep each independently buildabl
 - Finance / AI Models tab UI — Phase 4/5
 
 *All major architectural decisions made. Implementation phase in progress (Phase 1 of 7 complete).*
+
+---
+
+### Implementation: v0.6.0 Phase 2 Complete — 2026-04-07
+
+**What was built**:
+
+- **`apps/testing-mobile/` standalone app**: Independent React Native 0.76.6 project
+  (`ai.zelara.testing`, `@zelara/app-testing-mobile`); eliminates the fragile 5-level
+  relative import from `modules/testing/mobile/` into `apps/mobile/src/services/`
+- **Android re-namespace**: 7 Kotlin TLS native modules copied from `apps/mobile` and
+  re-namespaced to `ai.zelara.testing` (ZelaraWebSocketModule, ZelaraTLSModule,
+  ZelaraTLSPackage, ZelaraTrustManagers, ZelaraOkHttpFactory, MainApplication, MainActivity)
+- **Brand identity**: Zelara palette (`#0c1e24` dark, `#3daeae` teal, `#deedf2` light)
+  applied to all screens; `ZelaraLogoSub` on TestingScreen, `ZelaraLogo` on DevicePairingScreen
+  via `react-native-svg@15.3.0` (pinned — 15.6+ incompatible with RN 0.76.6 Yoga API)
+- **tsconfig.json self-contained**: Removed `extends @react-native/typescript-config` so
+  the IDE resolves types correctly before `node_modules` is installed
+- **Git submodule**: `https://github.com/zelara-ai/testing-mobile.git` registered at
+  `apps/testing-mobile` in core repo
+- **CI**: `build-testing-android` job added to `release.yml`; produces `testing-android-apk`
+  artifact; `create-release` job updated to include testing APK in release assets
+
+**RN 0.76.6 native dependency pinning lesson**:
+All native packages must use exact versions (not `^` ranges) — `apps/mobile/node_modules`
+is the source-of-truth baseline. Key pins: `react-native-screens@4.4.0`,
+`react-native-svg@15.3.0`, `react-native-safe-area-context@5.6.2`.
+Package.json `overrides` block enforces svg version across transitive deps.
+
+*Phase 2 of 7 complete.*
