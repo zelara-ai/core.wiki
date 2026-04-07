@@ -587,3 +587,50 @@ Package.json `overrides` block enforces svg version across transitive deps.
   `npm install`; produces `finance-android-apk/zelara-finance.apk`; `create-release` updated
 
 *Phase 3 of 7 complete.*
+
+---
+
+### Implementation: v0.6.0 Phase 4 Complete — 2026-04-07
+
+**What was built**:
+
+- **Chart library**: `react-native-gifted-charts@1.4.49` + `react-native-linear-gradient@2.8.3`
+  added to `apps/finance-mobile/package.json`; `gifted-charts` peers with existing
+  `react-native-svg@15.12.1`; flat fills used in Phase 4 (no `react-native-linear-gradient`
+  runtime use); both pinned in `overrides`
+- **`Theme.ts`**: single color constant file (`bg`, `teal`, `light`, `border`, `muted`)
+  eliminates magic strings across all new components
+- **`BudgetProgressBar.tsx`**: animated horizontal progress bar using RN built-in `Animated`
+  (`useNativeDriver: false` for width); color shifts orange at 90%, red over 100% of limit
+- **`TransactionRow.tsx`**: collapsible transaction row with source badge pills
+  (`MANUAL` / `OCR` / `IMPORT` / `SMS`), inline expand showing merchant/notes + red Delete button
+- **`DonationCard.tsx`**: renders when user is under budget; shows savings amount framed as a
+  green-causes contribution; returns `null` when over budget
+- **`SpendCoachCard.tsx`**: renders `SpendCoachInsight[]` from `BudgetEngine.checkBudgetStatus`;
+  shows a green "on track" card when no insights; accent colors per insight type
+- **`ExpenseFormSheet.tsx`**: Modal-based slide-up form; `Animated.Value(500)` → 0 on open,
+  0 → 500 on close (`useNativeDriver: true`, `translateY`); description blur triggers
+  `CategorizationService.categorize()` with teal suggestion chip; saves via
+  `FinanceService.addTransaction()` + `ProgressService.awardPoints(5)` (fire-and-forget)
+- **`App.tsx` FAB**: `MainTabNavigator` converted to stateful component; teal `+` FAB
+  (`position:absolute, bottom:88, right:24`) overlays all 4 tabs; tab icons via emoji text
+  (no icon library); `ExpenseFormSheet` rendered as sibling of `Tab.Navigator`
+- **`OverviewScreen`**: `useFocusEffect` + `Promise.all` for txns/budgets/cats;
+  monthly spend/income summary card; `BudgetProgressBar` per `budget.categoryLimits` entry;
+  `DonationCard` when under budget; last 5 transactions via `TransactionRow`
+- **`TransactionsScreen`**: `SectionList` grouped by `YYYY-MM-DD`, sorted DESC; horizontal
+  filter pills (All / Manual / OCR / Import / SMS); inline expand + delete
+- **`AnalyticsScreen`**: `PieChart` donut (gifted-charts) for monthly category spend;
+  horizontal category selector + `LineChart` for 6-month trend + forecast data point;
+  `SpendCoachCard` for insights; "Upcoming" forecasts table (top 3 categories,
+  `ForecastEngine.forecast()` linear regression, trend icons)
+- **`ReportsScreen`**: four action cards — Scan Receipt (locked if Core disconnected, Phase 5
+  stub), Import Bank File (Phase 5 stub), Read Bank SMS (Android only, SMSImportService stub),
+  Export CSV (live: generates CSV via `react-native-fs` + `Share.share`)
+
+**What is stubbed (later phases)**:
+- `SMSImportService.importTransactions()` — returns `[]` until Phase 5 SMS parser
+- `ReportImportService.importFile()` — Alert stub, document picker deferred to Phase 5
+- Scan Receipt OCR — requires Phase 5 `ocr_receipt` Rust backend on Core
+
+*Phase 4 of 7 complete.*

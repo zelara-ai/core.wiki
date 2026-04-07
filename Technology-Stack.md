@@ -1,6 +1,6 @@
 # Technology Stack
 
-**Status**: Planning - No decisions made yet
+**Status**: Locked — all decisions made, implementation in progress
 
 This document tracks technology stack options and decisions for Zelara.
 
