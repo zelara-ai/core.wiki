@@ -549,3 +549,41 @@ is the source-of-truth baseline. Key pins: `react-native-screens@4.4.0`,
 Package.json `overrides` block enforces svg version across transitive deps.
 
 *Phase 2 of 7 complete.*
+
+---
+
+### Implementation: v0.6.0 Phase 3 Complete — 2026-04-07
+
+**What was built**:
+
+- **`apps/finance-mobile/` standalone app**: Independent React Native 0.76.6 project
+  (`ai.zelara.finance`, `@zelara/app-finance-mobile`); mirrors testing-mobile's structure
+- **Android re-namespace**: 5 Kotlin TLS native modules (ZelaraWebSocketModule,
+  ZelaraTLSModule, ZelaraTLSPackage, ZelaraTrustManagers, ZelaraOkHttpFactory) copied from
+  `apps/testing-mobile` and re-namespaced to `ai.zelara.finance`; MainActivity/MainApplication
+  register `ZelaraFinance` component
+- **`FinanceService.ts`**: Concrete implementation of the `FinanceRepository` abstract class
+  from `@zelara/finance`; uses `expo-sqlite` `openDatabaseAsync` API; seeds `DEFAULT_CATEGORIES`
+  on first init; maps camelCase fields to snake_case columns; generates IDs without uuid dep
+- **`BiometricService.ts`**: `expo-local-authentication` wrapper; `authenticate()` is called
+  on every `AppState 'active'` event via listener in `App.tsx`; device without hardware
+  returns `true` (no-op gate)
+- **Stub services**: `OCRService`, `CategorizationService`, `SMSImportService`,
+  `ReportImportService` — each returns empty/null with detailed Phase 4/5 comments
+- **`CategorizationService`**: wraps `CategorizationEngine` from `@zelara/finance` for
+  offline keyword-based categorization (Phase 5 upgrades to Core DistilBERT)
+- **Navigation**: `RootStack` (GetStarted / Main / DevicePairing) + `MainTabNavigator`
+  (Overview / Transactions / Analytics / Reports); first-launch routing via
+  `@zelara_finance_launched` AsyncStorage key; `GetStarted` sets key then replaces to `Main`
+- **Biometric overlay**: `LockedOverlay` rendered above `NavigationContainer` when
+  `locked === true`; AppState listener fires on every foreground; no lock on initial mount
+- **`ConnectionBanner`**: subscribes to `DeviceLinkingService.onConnectionChange`; renders
+  a teal banner only when disconnected
+- **AndroidManifest**: `READ_SMS`, `USE_BIOMETRIC`, `USE_FINGERPRINT` declared from day one
+  (required by stores even before feature is wired)
+- **Git submodule**: `https://github.com/zelara-ai/finance-mobile.git` registered at
+  `apps/finance-mobile` in core repo
+- **CI**: `build-finance-android` job added to `release.yml`; builds `@zelara/finance` before
+  `npm install`; produces `finance-android-apk/zelara-finance.apk`; `create-release` updated
+
+*Phase 3 of 7 complete.*

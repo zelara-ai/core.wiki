@@ -1,6 +1,6 @@
 # Zelara Finance — Standalone App
 
-**Status**: Design approved (2026-04-04) — v0.6.0 development begins
+**Status**: v0.6.0 Phase 3 complete (2026-04-07) — scaffold, SQLite, biometric, services, navigation, CI
 
 Zelara Finance is a standalone mobile app for personal finance tracking. It works on its own
 (manual entry + rule-based insights) and optionally connects to Zelara Core on your desktop
