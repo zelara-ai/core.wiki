@@ -1,6 +1,6 @@
 # Zelara Core — AI Hub
 
-**Status**: Redesign approved (2026-04-04)
+**Status**: v0.6.0 Phase 5 complete (2026-04-08) — AI runtime platform, PaddleOCR ONNX pipeline, Qwen3 persistent subprocess, model manager, hardware tier detection, finance_import.rs
 
 Zelara Core is the desktop application that powers every Zelara app. It runs on your computer
 and exposes local AI capabilities over an encrypted connection to your phone. Every Zelara

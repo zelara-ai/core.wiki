@@ -634,3 +634,39 @@ Package.json `overrides` block enforces svg version across transitive deps.
 - Scan Receipt OCR — requires Phase 5 `ocr_receipt` Rust backend on Core
 
 *Phase 4 of 7 complete.*
+
+---
+
+### Implementation: v0.6.0 Phase 5 Complete — 2026-04-08
+
+**Phase 5A — AI Runtime Platform foundation**:
+
+- **Model manager** (`ai/model_manager.rs`): `list_ai_models`, `get_model_status`, `download_model_cmd` Tauri commands; `ensure_capability_ready()` handles auto-download + session loading; deduplicates concurrent download requests
+- **Hardware tier** (`ai/hardware_tier.rs`): `HardwareTier` (Light/Medium/Heavy); detects AC power via `windows::Win32::System::Power::GetSystemPowerStatus`; RAM via `sysinfo`; cached in `AiRuntimeState` at startup
+- **ONNX runner** (`ai/onnx_runner.rs`): thin `OnnxRunner` wrapper; exposes `pub session: Mutex<Session>` for handlers to use directly with ort 2.0.0-rc.12 API
+- **Model manifest** (`assets/model_manifest.json`): real URLs + SHA-256 for PaddleOCR det+rec and MiniLM embedder; bundled via `include_str!`
+- **Dispatcher** (`ai/dispatcher.rs`): routes `ai_task` by capability; tier check; activity ring buffer; `device_linking.rs` async `ai_task` arm
+- **Finance import** (`finance_import.rs`): CSV / OFX (quick-xml) / XLSX (calamine) parsers; `push_finance_transactions` Tauri command
+
+**Phase 5B+ — Receipt scanning pipeline overhaul**:
+
+*Accuracy:*
+- **Real per-field confidence** (`ai/ocr_receipt.rs`): `FieldConfidence { merchant, total, date, line_quality, overall }` replaces flat constants; merchant scored via edit-distance match against known list; total via keyword priority vs. largest-amount fallback; date via recency check; line quality = printable-ASCII ratio; completion threshold `overall ≥ 0.88` (was 0.95 on fake scores)
+- **Image preprocessing**: deskew via gradient histogram (1°-bin Hough approximation, 0.5°–12° gate); 3×3 median filter; adaptive local-mean threshold (15×15 window, C=7); new `"deskewed_adaptive"` variant competes against 4 existing passes; winner logged with per-variant scores
+- **PaddleOCR ONNX integration**: two-stage pipeline — detection (`paddleocr-det-v4-en`, 4.83 MB) produces bounding boxes; recognition (`paddleocr-rec-v4-en`, 16.6 MB) runs CTC decoding per crop; results sorted by Y-coordinate (reading order); gated to Medium/Heavy tier; Windows OCR retained as fallback
+
+*Robustness:*
+- **Persistent Qwen3 subprocess** (`ai/qwen_receipt.rs`): `PersistentQwenProcess { child, stdin, stdout }`; spawned once with `--server` flag; `qwen_receipt_cleanup.py --server` pre-loads model then processes stdin JSON lines indefinitely; 18s per-call timeout kills + resets process; auto-respawn on next call; `python_available` bool checked at startup (rejects Python < 3.9 fast)
+- **Dispatcher timeout**: `tokio::time::timeout(45s)` wraps each capability handler; `AiTaskError::Timeout` returns structured error to mobile before mobile's 90s deadline
+- **Retry cap**: `MAX_JOB_RETRIES = 5`; jobs exceeding cap → `"failed"` status; `ReceiptQueueState.shutdown()` signals processing loop via `Arc<AtomicBool>`
+- **Safe concurrency**: eliminated all `unsafe { &*(ptr as *const T) }` raw pointer patterns; `AiRuntimeState` and `ReceiptQueueState` managed as `Arc<T>`; inner mutable fields (`downloading`, `loaded_sessions`, `download_progress`) wrapped in `Arc<Mutex<>>` for spawn safety
+
+*Structured logging:*
+- **`ReceiptLogger`** (`receipt_queue.rs`): 500-entry in-memory ring buffer + JSONL file (`logs/receipt_ocr.jsonl`, rotates at 10 MB); `get_receipt_log(job_id?)` Tauri command; `ReceiptLogEntry` carries stage, level, duration, error detail, variant scores
+
+*User story — gallery folder sync:*
+- **`WATCHED_FOLDER`** (`ReceiptQueueService.ts`): Android `ExternalStorageDirectoryPath/Zelara/receipts`, iOS `DocumentDirectoryPath/ZelaraReceipts`; `scanWatchedFolder()` requests `READ_MEDIA_IMAGES` permission, reads dir, enqueues new images, persists `filename→receiptId` map in AsyncStorage; moves processed files to `processed/` subfolder after Desktop acknowledges; hooked into `onConnectionChange` + `ReportsScreen` mount
+- **Parallel upload**: sequential loop replaced with chunked `Promise.all()` (3 concurrent); named quality constants replace all magic numbers
+- **Finance.tsx Processing Log**: `convertFileSrc(imagePath)` replaces broken base64 image display; per-field confidence shown inline; expandable "Processing Log" section per receipt showing stage/duration/level/error/variant scores via `get_receipt_log` Tauri command
+
+*Phase 5 of 7 complete.*
